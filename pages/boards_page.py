@@ -1,40 +1,23 @@
-from selenium import webdriver
-from selenium.webdriver.common.keys import Keys
-import time
-from selenium.webdriver.support.ui import Select
-from pages.base_page import BasePage
-from pages.login_page import LoginPage
-from pages.locators import *
-import time
-from selenium.webdriver.support.wait import WebDriverWait
+"""The authenticated Trello boards/home page."""
+
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
-from selenium.common.exceptions import UnexpectedAlertPresentException
-from selenium.common.exceptions import ElementClickInterceptedException
-from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+
+from pages.base_page import BasePage
+from pages.locators import BoardsPageLocators
 
 
 class BoardsPage(BasePage):
-
-    def __init__(self, driver):
-        super().__init__(driver)
-
-    '''
-    Method check is page open
-    '''
-    def is_opened(self):
-        WebDriverWait(self.driver, 3).until(EC.visibility_of_element_located(
-            BoardsPageLocators.USER_ICON))
+    def is_opened(self) -> bool:
+        WebDriverWait(self.driver, 10).until(
+            EC.visibility_of_element_located(BoardsPageLocators.USER_ICON)
+        )
         return self.is_element_displayed(*BoardsPageLocators.USER_ICON)
 
-    '''
-    Method for logout
-    '''
-    def logout(self):      
+    def logout(self) -> None:
+        """Open the member menu and log out."""
         self.click(self.element(*BoardsPageLocators.USER_ICON))
-        WebDriverWait(self.driver, 3).until(EC.visibility_of_element_located(
-            BoardsPageLocators.LOGOUT_BUTTON))
+        WebDriverWait(self.driver, 10).until(
+            EC.visibility_of_element_located(BoardsPageLocators.LOGOUT_BUTTON)
+        )
         self.click(self.element(*BoardsPageLocators.LOGOUT_BUTTON))
-        return True
-
- 

@@ -1,43 +1,31 @@
-from selenium import webdriver
-from selenium.webdriver.common.keys import Keys
-import time
-from selenium.webdriver.support.ui import Select
-from pages.base_page import BasePage
-from pages.login_page import LoginPage
-from pages.locators import *
-import time
-from selenium.webdriver.support.wait import WebDriverWait
+"""The Trello marketing landing page (entry point to login)."""
+
+from selenium.webdriver.remote.webdriver import WebDriver
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.common.exceptions import TimeoutException
-from selenium.common.exceptions import UnexpectedAlertPresentException
-from selenium.common.exceptions import ElementClickInterceptedException
-from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+
+from pages.base_page import BasePage
+from pages.locators import WelcomePageLocators
+
+TRELLO_URL = "https://trello.com"
 
 
 class WelcomePage(BasePage):
-
-    def __init__(self, driver):
+    def __init__(self, driver: WebDriver) -> None:
         super().__init__(driver)
-        self.driver.get("https://trello.com")
+        self.driver.get(TRELLO_URL)
 
-    '''
-    Method for login
-    '''
-    def login(self):
+    def login(self) -> None:
+        """Follow the welcome page's login link to the Atlassian ID screen."""
         self.click(self.element(*WelcomePageLocators.LOGIN_BUTTON))
-        return True
 
-    '''
-    Method  for re open the page
-    '''
-    def open(self):
-        self.driver.get("https://trello.com")
+    def open(self) -> bool:
+        """Re-open Trello and report whether the welcome page is shown."""
+        self.driver.get(TRELLO_URL)
         return self.is_opened()
-    
-    '''
-    Method check is page open
-    '''
-    def is_opened(self):
-        WebDriverWait(self.driver, 3).until(EC.visibility_of_element_located(
-            WelcomePageLocators.LOGIN_BUTTON))
+
+    def is_opened(self) -> bool:
+        WebDriverWait(self.driver, 10).until(
+            EC.visibility_of_element_located(WelcomePageLocators.LOGIN_BUTTON)
+        )
         return self.is_element_displayed(*WelcomePageLocators.LOGIN_BUTTON)

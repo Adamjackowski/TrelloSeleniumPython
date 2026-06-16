@@ -1,69 +1,68 @@
-from selenium import webdriver
-from selenium.webdriver.common.keys import Keys
-import time
-from selenium.webdriver.support.ui import Select
-from pages.base_page import BasePage
-from selenium.webdriver.support.ui import WebDriverWait
+"""The Atlassian ID login screen used by Trello."""
+
+from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.support import expected_conditions as EC
-from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import WebDriverWait
+
+from pages.base_page import BasePage
 from pages.locators import LoginPageLocators
+from pages.objects.user import User
+
 
 class LoginPage(BasePage):
-    
-    def __init__(self, driver):
-        super().__init__(driver)
-    '''
-    Method check is page open
-    '''
-    def is_opened(self):
-        WebDriverWait(self.driver, 3).until(EC.visibility_of_element_located(
-            LoginPageLocators.LOGIN_BUTTON))
-        return self.is_element_displayed(*LoginPageLocators.LOGIN_BUTTON)
+    def is_opened(self) -> bool:
+        WebDriverWait(self.driver, 10).until(
+            EC.visibility_of_element_located(LoginPageLocators.EMAIL_INPUT)
+        )
+        return self.is_element_displayed(*LoginPageLocators.EMAIL_INPUT)
 
-    '''
-    Method for login in.
-    '''
-    def login(self, user, attlasian=True):
-        self.fill_fields(user, attlasian)
-        if attlasian is True:
-            self.click(self.element(*LoginPageLocators.LOGIN_BUTTON_ATTLASIAN))
-        else:
-            self.click(self.element(*LoginPageLocators.LOGIN_BUTTON))
-        return True
+    def fill_fields(self, user: User) -> bool:
+        """Enter the email, advance, then enter the password if prompted.
 
-    '''
-    Method for filling in fields
-    '''
-    def fill_fields(self, user, attlasian):
-        self.type(self.element(*LoginPageLocators.EMAIL_INPUT), user._email)
+        Returns whether the visible fields hold the expected values (so the
+        caller gets real state instead of an unconditional ``True``). With
+        empty/invalid credentials Atlassian rejects the email step and never
+        reveals the password field; that is reflected in the return value.
+        """
+        self.type(self.element(*LoginPageLocators.EMAIL_INPUT), user.email)
         self.click(self.element(*LoginPageLocators.LOGIN_BUTTON))
-        if attlasian is True:
+        if self._password_step_visible():
+            self.type(self.element(*LoginPageLocators.PASSWORD_INPUT), user.password)
+        return self.check_filled_fields(user)
+
+    def login(self, user: User) -> bool:
+        """Fill the form and submit. Returns whether the form was filled."""
+        fields_ready = self.fill_fields(user)
+        self.click(self.element(*LoginPageLocators.LOGIN_BUTTON))
+        return fields_ready
+
+    def check_filled_fields(self, user: User) -> bool:
+        email_ok = self.check_input_value(self.element(*LoginPageLocators.EMAIL_INPUT), user.email)
+        if not self._password_step_visible():
+            return email_ok
+        password_ok = self.check_input_value(
+            self.element(*LoginPageLocators.PASSWORD_INPUT), user.password
+        )
+        return email_ok and password_ok
+
+    def is_error_message(self) -> bool:
+        try:
+            WebDriverWait(self.driver, 10).until(
+                EC.visibility_of_element_located(LoginPageLocators.ERROR_MESSAGE)
+            )
+        except TimeoutException:
+            return False
+        return self.is_element_displayed(*LoginPageLocators.ERROR_MESSAGE)
+
+    def is_login_failed(self) -> bool:
+        """True when the login screen is still shown with an error message."""
+        return self.is_opened() and self.is_error_message()
+
+    def _password_step_visible(self) -> bool:
+        try:
             WebDriverWait(self.driver, 5).until(
-                EC.visibility_of_element_located(LoginPageLocators.LOGIN_BUTTON_ATTLASIAN))
-        self.type(self.element(*LoginPageLocators.PASSWORD_INPUT), user._password)
-    
-    '''
-    Method checks filled fields
-    '''
-    def check_filled_fields(self, user):
-        assert self.check_input_value(self.element(*LoginPageLocators.EMAIL_INPUT), user._email)
-        assert self.check_input_value(self.element(*LoginPageLocators.PASSWORD_INPUT), user._password)
-
-    '''
-    Method checks if error message is displayed
-    '''
-    def is_error_message(self):
-        WebDriverWait(self.driver, 5).until(
-        EC.visibility_of_element_located(LoginPageLocators.ERROR_MESSAGE))
-        self.is_element_displayed(*LoginPageLocators.ERROR_MESSAGE)
+                EC.visibility_of_element_located(LoginPageLocators.PASSWORD_INPUT)
+            )
+        except TimeoutException:
+            return False
         return True
-        
-    '''
-    Method checks if the login is failed
-    '''
-    def is_login_failed(self):
-        assert self.is_opened()
-        assert self.is_error_message()
-        return True
-
-    
