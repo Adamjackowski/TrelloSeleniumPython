@@ -1,0 +1,40 @@
+name: Tests
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+
+      - name: Type check
+        run: mypy pages tests conftest.py
+
+      - name: Collect tests
+        run: pytest --collect-only
+
+      # NOTE: The live browser suite needs a real Chrome/Firefox plus a display,
+      # and Trello/Atlassian login is gated by an emailed one-time code (MFA)
+      # that cannot be completed unattended, so it is NOT run in CI. Run locally:
+      #   pytest -m login_failed                       # negative path (unattended)
+      #   TRELLO_RUN_AUTH=1 pytest -m e2e              # happy path (handle the OTP)
+      # Credentials come from TRELLO_* env vars / repo secrets, never a file.
