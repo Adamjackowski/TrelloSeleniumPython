@@ -1,66 +1,52 @@
-Automated tests
-========================
+Trello Selenium tests
+=====================
 
-## Instructions for starting automated tests 
+End-to-end UI tests for Trello (trello.com), written with Selenium WebDriver
+driven by pytest, structured as a Page Object Model (POM).
 
-### 1 - General requirements:
+## Setup
 
-1. The driver for the given browser(Firefox/Geckodriver, Chrome, Edge) must be added to the PATH environment path.
-2. Python3 must be added to the PATH environment path.
-3. PyTest must be installed. It can be the newest version.
-4. Selenium must be installed. It can be the newest version.
-5. Pytest-html must be installed. It can be the newest version.
-6. The config.json file must be added to the project -> See "Storing login details".
-7. After each failed test, the screenshot of last viewed screen is saved in /screenshots folder.
-8. Tu generate html report file run test with --html report_name.html. Eg. pytest --html report.html
-
-### 2 - For the VS Code program:
-
-1. Download the "Python" extension. Open the project folder.
-2. To run a given test, in the explorer (upper left corner) discover the tests, select the test file of interest, press PPM and select the option to run tests from a given file.
-3. To run each method you can open a test file and choose run/debug button above each test method.
-
-### 3 - To be run in the console
-
-1. Open the console window in the project folder (Ctrl + Shift + RightMouseButton -> open console window).
-2. To run all tests use the pytest command in the root direcory. The test will be executed on default browser - Firefox -> See "Run on different browsers".
-```
-pytest
-```
-3. To run the selected test, use the command pytest filename with Tests_py.
-```
-pytest test_name.py
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"        # runtime + dev deps (pinned in pyproject.toml)
+# or: pip install -r requirements.txt
 ```
 
-### 4 - Run on different browsers
+Selenium 4's built-in Selenium Manager downloads the matching browser driver
+automatically, so no `geckodriver`/`chromedriver` needs to be on `PATH`.
 
-1. Tests can be executed on 3 different browsers: Chrome, Firefox and Edge. Firefox is the default one.
-2. To run tests on each browser type pytest --browser "browser_name" 
+Credentials are resolved by the root `conftest.py`, in order:
+1. Environment variables `TRELLO_EXISTING_LOGIN`, `TRELLO_EXISTING_PASSWORD`,
+   `TRELLO_NOT_EXISTING_LOGIN`, `TRELLO_NOT_EXISTING_PASSWORD` (used in CI).
+2. `data/config.json` (local; **gitignored** — copy `data/config.example.json`).
+
+## Commands
+
+```bash
+pytest                                  # full suite
+pytest -m login_failed                  # negative login path (unattended, reliable)
+TRELLO_RUN_AUTH=1 pytest -m e2e         # happy path (handle the emailed OTP by hand)
+BROWSER=firefox pytest                  # run on Firefox (default: chrome)
+HEADLESS=1 pytest                       # headless
+ruff check . && ruff format --check . && mypy pages tests conftest.py   # lint + types
 ```
-pytest --browser "Chrome"
-```
-3. Be aware that proper driver file is added to PATH enviroment variable.
 
-### 5 - Test scructure
+## Important: Atlassian MFA gates the happy path
 
-1. Tests are written in "Page Object Pattern" - please get familiar with it before starting to implement new ones.
-2. Each test is in each file and each file contain each test methods. Each method contain each test data and setUp and tearDown fuctions -> see next points.S
-3. Some setUp and a little bit of test data is put into a fixtures in conftest.py file. Be aware to not change the scope of each and keep names of each params unique. See -> https://docs.pytest.org/en/latest/fixture.html.
+Logging in triggers an Atlassian email one-time code (MFA) that cannot be
+completed unattended, so `test_login_success`/`test_logout` are **skipped
+unless `TRELLO_RUN_AUTH=1`**. `test_login_fail` (negative path) runs fully
+unattended and is the suite's reliable green test.
 
-##  Storage of login details 
+## Architecture
 
-### 1 - The config.json file
+- `pages/base_page.py` — `BasePage(driver)`: thin Selenium wrappers
+  (`element`, `elements`, `type`, `click`, `get_input_value`, ...).
+- `pages/{welcome,login,boards,after_logout}_page.py` — one class per screen,
+  each exposing `is_opened()` plus actions; pages return values, never assert.
+- `pages/locators.py` — `(By, value)` selectors; prefers stable
+  `name`/`id`/`data-testid`/role over hashed classes.
+- `pages/objects/user.py` — `User` is a pure `@dataclass`; credentials come
+  from fixtures, not from disk.
 
-1. Config file json should be in the tests/ folder.
-2. The config.json file should contain the following fields (values must be completed with valid data).
-
-```
-{
-    "existing_login": "",
-    "existing_password": "",
-    "not_existing_login": "",
-    "not_existing_password":""
-}
-
-  }
-```
+pytest config (markers, `pythonpath`, report) lives in `pyproject.toml`.
